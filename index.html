@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Catur Fix Skak</title>
+<style>
+body{background:#111;color:#fff;font-family:Arial;display:flex;justify-content:center;margin-top:20px}
+#board{display:grid;grid-template:repeat(8,60px)/repeat(8,60px);border:3px solid #444}
+.sq{display:flex;justify-content:center;align-items:center;font-size:36px;cursor:pointer}
+.w{background:#f0d9b5}
+.b{background:#b58863}
+.sel{outline:3px solid red}
+.hint{box-shadow:inset 0 0 0 4px lime}
+#side{margin-left:20px}
+#info{margin-top:10px;font-size:18px}
+</style>
+</head>
+
+<body>
+<div id="board"></div>
+<div id="side">
+  <div id="timer">00:00</div>
+  <button onclick="mode='human'">2 Pemain</button>
+  <button onclick="mode='ai'">Vs AI</button>
+  <div id="info"></div>
+</div>
+
+<script>
+let mode="human",turn="w",sel=null,time=0;
+const P={r:"♜",n:"♞",b:"♝",q:"♛",k:"♚",p:"♟",
+         R:"♜",N:"♞",B:"♝",Q:"♛",K:"♚",P:"♟"};
+
+let B=[
+["r","n","b","q","k","b","n","r"],
+["p","p","p","p","p","p","p","p"],
+["","","","","","","",""],
+["","","","","","","",""],
+["","","","","","","",""],
+["","","","","","","",""],
+["P","P","P","P","P","P","P","P"],
+["R","N","B","Q","K","B","N","R"]
+];
+
+const board=document.getElementById("board");
+const info=document.getElementById("info");
+
+function draw(){
+board.innerHTML="";
+for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+ let d=document.createElement("div");
+ d.className="sq "+((r+c)%2?"b":"w");
+ d.textContent=B[r][c]?P[B[r][c]]:"";
+ d.onclick=()=>click(r,c);
+ if(sel&&sel.r===r&&sel.c===c)d.classList.add("sel");
+ board.appendChild(d);
+}
+info.innerText=check(turn)?"SKAK!":"Giliran "+(turn=="w"?"Putih":"Hitam");
+}
+
+const white=p=>p===p.toUpperCase();
+
+function click(r,c){
+let p=B[r][c];
+if(sel){
+ if(valid(sel.r,sel.c,r,c)){
+  let save=B[r][c];
+  B[r][c]=B[sel.r][sel.c];
+  B[sel.r][sel.c]="";
+  if(!check(turn)){
+   turn=turn=="w"?"b":"w";
+   sel=null;
+   draw();
+   if(mode=="ai"&&turn=="b")setTimeout(ai,400);
+   return;
+  }
+  B[sel.r][sel.c]=B[r][c];B[r][c]=save;
+ }
+ sel=null;
+}
+if(p&&((turn=="w"&&white(p))||(turn=="b"&&!white(p)))){
+ sel={r,c}; draw(); show(r,c);
+}
+}
+
+function valid(sr,sc,tr,tc){
+let p=B[sr][sc],t=B[tr][tc];
+if(t&&white(p)==white(t))return false;
+let dr=tr-sr,dc=tc-sc;
+
+if(p.toLowerCase()=="p"){
+ let d=white(p)?-1:1;
+ if(dc==0&&!t&&(dr==d||(dr==2*d&&sr==(white(p)?6:1)&&!B[sr+d][sc])))return true;
+ if(Math.abs(dc)==1&&dr==d&&t)return true;
+ return false;
+}
+
+if(p.toLowerCase()=="r") return (sr==tr||sc==tc)&&clear(sr,sc,tr,tc);
+if(p.toLowerCase()=="b") return Math.abs(dr)==Math.abs(dc)&&clear(sr,sc,tr,tc);
+if(p.toLowerCase()=="q") return (sr==tr||sc==tc||Math.abs(dr)==Math.abs(dc))&&clear(sr,sc,tr,tc);
+if(p.toLowerCase()=="n") return (Math.abs(dr)==2&&Math.abs(dc)==1)||(Math.abs(dr)==1&&Math.abs(dc)==2);
+if(p.toLowerCase()=="k") return Math.abs(dr)<=1&&Math.abs(dc)<=1;
+}
+
+function clear(sr,sc,tr,tc){
+let rs=Math.sign(tr-sr),cs=Math.sign(tc-sc);
+let r=sr+rs,c=sc+cs;
+while(r!=tr||c!=tc){ if(B[r][c])return false; r+=rs;c+=cs;}
+return true;
+}
+
+function check(color){
+let kr,kc;
+for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+ let p=B[r][c];
+ if(p&&(p.toLowerCase()=="k")&&(white(p)==(color=="w"))){kr=r;kc=c;}
+}
+for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+ let p=B[r][c];
+ if(p&&white(p)!=(color=="w"))
+  if(valid(r,c,kr,kc))return true;
+}
+return false;
+}
+
+function show(r,c){
+for(let i=0;i<8;i++)for(let j=0;j<8;j++)
+ if(valid(r,c,i,j))board.children[i*8+j].classList.add("hint");
+}
+
+function ai(){
+let m=[];
+for(let r=0;r<8;r++)for(let c=0;c<8;c++)
+ if(B[r][c]&&!white(B[r][c]))
+  for(let i=0;i<8;i++)for(let j=0;j<8;j++)
+   if(valid(r,c,i,j)){
+    let s=B[i][j];
+    B[i][j]=B[r][c];B[r][c]="";
+    if(!check("b"))m.push({r,c,i,j});
+    B[r][c]=B[i][j];B[i][j]=s;
+   }
+if(!m.length)return;
+let x=m[Math.floor(Math.random()*m.length)];
+B[x.i][x.j]=B[x.r][x.c];B[x.r][x.c]="";
+turn="w";draw();
+}
+
+setInterval(()=>{
+time++;
+let m=String(Math.floor(time/60)).padStart(2,"0");
+let s=String(time%60).padStart(2,"0");
+document.getElementById("timer").innerText=`${m}:${s}`;
+},1000);
+
+draw();
+</script>
+</body>
+</html>
